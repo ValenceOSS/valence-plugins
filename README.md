@@ -10,6 +10,7 @@ every Valence server can install them from.
 | [Trakt](plugins/trakt)                           | Imports your Trakt watch history, marks it watched in Valence, and adds what you finish in Valence to Trakt               |
 | [ListenBrainz and Last.fm](plugins/listenbrainz) | Scrobbles what you play, and keeps Weekly Jams, Weekly Exploration, Daily Jams and your loved tracks as Valence playlists |
 | [Subsonic music apps](plugins/subsonic)          | Lets Subsonic and OpenSubsonic music apps, such as Symfonium and Feishin, play your music with an app password            |
+| [Soulseek](plugins/soulseek)                     | Finds and downloads music and books on Soulseek through your own slskd, for requests and searches by hand                 |
 
 ## Installing one
 

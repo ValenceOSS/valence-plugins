@@ -20,7 +20,7 @@ const MOST_DROPPED = 500;
 const LIKED_AT = '2026-11-01T09:00:00.000Z';
 
 type HostOptions = {
-  settings?: Record<string, string | boolean>;
+  settings?: Record<string, string | boolean | number>;
   answers?: (
     url: string,
     init: { method?: string; headers?: Record<string, string>; body?: string },
@@ -593,6 +593,7 @@ const aHost = (options: HostOptions = {}) => {
       }),
       progress: vi.fn<ValenceHost['jobs']['progress']>(() => Promise.resolve()),
     },
+    time: { wait: vi.fn<ValenceHost['time']['wait']>(() => Promise.resolve()) },
     crypto: {
       hmac: vi.fn<ValenceHost['crypto']['hmac']>((algorithm, key, message, encoding = 'hex') =>
         Promise.resolve(createHmac(algorithm, key).update(message).digest(encoding)),
