@@ -1,0 +1,3 @@
+const SEARCH_SECONDS = 12;
+
+export { SEARCH_SECONDS };
