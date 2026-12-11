@@ -137,7 +137,7 @@ describe('releasesOf', () => {
     ]);
   });
 
-  it('puts free slots and short queues first, and can leave busy people out', () => {
+  it('puts free slots and short queues first, and leaves busy people out while others are free', () => {
     const responses = [
       aResponse({
         username: 'busy',
@@ -158,9 +158,28 @@ describe('releasesOf', () => {
     expect(releasesOf(responses, 'music', false).map((release) => release.title)).toEqual([
       'a - Free [MP3 VBR]',
       'a - Long [MP3 256]',
-      'a - Busy [MP3 320]',
     ]);
     expect(releasesOf(responses, 'music', true)).toHaveLength(2);
+  });
+
+  it('offers somebody whose uploads are busy only where nobody with a free slot has it', () => {
+    const responses = [
+      aResponse({
+        username: 'busy',
+        hasFreeUploadSlot: false,
+        queueLength: 40,
+        files: [aSong('Music\\Oasis\\Busy\\03 Wanted.flac', { extension: 'flac' })],
+      }),
+      aResponse({
+        username: 'free',
+        files: [aSong('Music\\Oasis\\Free\\07 Other.flac', { extension: 'flac' })],
+      }),
+    ];
+
+    expect(releasesOf(responses, 'music', false, 'Wanted').map((release) => release.title)).toEqual(
+      ['Oasis - Busy - 03 Wanted [FLAC]'],
+    );
+    expect(releasesOf(responses, 'music', false)).toHaveLength(1);
   });
 
   it('leaves out a folder too big to fetch again by its reference', () => {

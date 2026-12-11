@@ -57,8 +57,11 @@ const isAudiobookFile = (file: SharedFile): boolean =>
  * it, and carries everything needed to fetch it again in its reference, its cover picture with
  * its songs where it has one. Folders
  * from somebody with a free slot come first, then those from the shortest queues and the fastest
- * uploaders. Files somebody keeps locked are left out, and so is anybody with no free slot where
- * the administrator asked for that. Where one song is wanted on its own, each file named for it is a
+ * uploaders; where anybody with a free slot has what is wanted, nobody whose uploads are all busy is
+ * offered at all, since Valence picks among what it is handed by how it sounds and would otherwise
+ * wait in a long queue for a slightly better copy, as a person searching would not. Files somebody
+ * keeps locked are left out, and so is anybody with no free slot where the administrator asked for
+ * that. Where one song is wanted on its own, each file named for it is a
  * release by itself instead, named for its folder and then for itself. Each book is a release of
  * its own too, named for itself alone, since a book's file is nearly always named for its author and
  * title while the folders it sits in rarely are, and an audiobook's parts in one folder stay
@@ -81,7 +84,7 @@ const releasesOf = (
     (mode !== 'book' && AUDIO_EXTENSIONS.has(extension)) ||
     (mode !== 'music' && BOOK_EXTENSIONS.has(extension));
 
-  return responses
+  const offered = responses
     .filter((response) => !freeSlotsOnly || response.hasFreeUploadSlot)
     .toSorted(
       (left, right) =>
@@ -89,7 +92,7 @@ const releasesOf = (
         left.queueLength - right.queueLength ||
         right.uploadSpeed - left.uploadSpeed,
     )
-    .flatMap((response) => {
+    .map((response) => {
       const folders = new Map<string, { files: SharedFile[]; covers: SharedFile[] }>();
 
       for (const file of response.files) {
@@ -142,7 +145,7 @@ const releasesOf = (
             });
       });
 
-      return sets.flatMap(({ folder, files, cover, own }): Found[] => {
+      const releases = sets.flatMap(({ folder, files, cover, own }): Found[] => {
         const parts = folder.split(/[\\/]/u).filter((part) => part !== '');
         const named = parts.length > 0 ? parts.slice(-2).join(' - ') : response.username;
         const name = own === null ? named : mode === 'book' ? own : `${named} - ${own}`;
@@ -177,7 +180,14 @@ const releasesOf = (
               },
             ];
       });
-    })
+
+      return { isFree: response.hasFreeUploadSlot, releases };
+    });
+  const isAnyFree = offered.some(({ isFree, releases }) => isFree && releases.length > 0);
+
+  return offered
+    .filter(({ isFree }) => isFree || !isAnyFree)
+    .flatMap(({ releases }) => releases)
     .slice(0, MOST_FOUND);
 };
 
