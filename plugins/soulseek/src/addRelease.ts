@@ -7,6 +7,9 @@ import { FoundRefSchema } from './FoundRefSchema';
 import { readSettings } from './readSettings';
 import { uuidOf } from './uuidOf';
 
+const PEER_AWAY =
+  /appears to be offline|failed to (?:establish a direct or indirect|negotiate) message connection|the wait timed out/iu;
+
 /**
  * Reads a reference this plugin handed out, or nothing where it is not one.
  *
@@ -26,8 +29,9 @@ const readRef = (ref: string) => {
 /**
  * Asks slskd to download a folder this plugin found, as one batch of its files, written into a
  * folder of the batch's own inside slskd's downloads. The batch's id is the download's id. Whoever
- * shares it being offline, or not answering in time, is a peer away, so Valence tries another;
- * anything else slskd would not queue is a failure.
+ * shares it being offline, out of reach or not answering in time, as slskd's answer says, is a peer
+ * away, so Valence tries another; anything else slskd would not queue, its own errors included, is
+ * a failure.
  *
  * @param valence - The host.
  * @param release - What to download, which is only ever one this plugin found.
@@ -62,7 +66,10 @@ const addRelease = async (valence: ValenceHost, release: ReleaseIn): Promise<Add
 
   return {
     refused: {
-      reason: answered.status === 404 || answered.status === 500 ? 'peerAway' : 'failed',
+      reason:
+        (answered.status === 404 || answered.status === 500) && PEER_AWAY.test(answered.text)
+          ? 'peerAway'
+          : 'failed',
       message: null,
     },
   };
