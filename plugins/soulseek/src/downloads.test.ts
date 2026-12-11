@@ -82,7 +82,7 @@ describe('downloading through slskd', () => {
     });
   });
 
-  it('reports each batch slskd knows, and names the shared folder of one that is done', async () => {
+  it('reports each batch slskd knows, and names the shared folder of each, done or not', async () => {
     const { answers } = slskdAnswers({
       'GET /transfers/downloads/batches/b1': json(200, aBatch('b1', 'Completed, Succeeded')),
       'GET /transfers/downloads/batches/b2': json(200, aBatch('b2', 'InProgress')),
@@ -94,7 +94,8 @@ describe('downloading through slskd', () => {
       expect.objectContaining({ id: 'b2', state: 'downloading' }),
     ]);
     expect(await filesOfBatch(host, { id: 'b1' })).toEqual({ folder: 'valence/b1' });
-    expect(await filesOfBatch(host, { id: 'b2' })).toEqual({
+    expect(await filesOfBatch(host, { id: 'b2' })).toEqual({ folder: 'valence/b2' });
+    expect(await filesOfBatch(host, { id: 'gone' })).toEqual({
       refused: { reason: 'notReady', message: null },
     });
   });
