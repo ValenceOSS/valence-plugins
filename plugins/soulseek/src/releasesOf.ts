@@ -59,8 +59,10 @@ const isAudiobookFile = (file: SharedFile): boolean =>
  * from somebody with a free slot come first, then those from the shortest queues and the fastest
  * uploaders. Files somebody keeps locked are left out, and so is anybody with no free slot where
  * the administrator asked for that. Where one song is wanted on its own, each file named for it is a
- * release by itself instead, named for its folder and then for itself, and so is each book, while an
- * audiobook's parts in one folder stay together.
+ * release by itself instead, named for its folder and then for itself. Each book is a release of
+ * its own too, named for itself alone, since a book's file is nearly always named for its author and
+ * title while the folders it sits in rarely are, and an audiobook's parts in one folder stay
+ * together.
  *
  * @param responses - What people answered.
  * @param mode - What was being looked for.
@@ -143,7 +145,7 @@ const releasesOf = (
       return sets.flatMap(({ folder, files, cover, own }): Found[] => {
         const parts = folder.split(/[\\/]/u).filter((part) => part !== '');
         const named = parts.length > 0 ? parts.slice(-2).join(' - ') : response.username;
-        const name = own === null ? named : `${named} - ${own}`;
+        const name = own === null ? named : mode === 'book' ? own : `${named} - ${own}`;
         const format =
           mode === 'book'
             ? files.length === 1

@@ -111,9 +111,7 @@ describe('releasesOf', () => {
       false,
     );
 
-    expect(found.map((release) => [release.title, release.files])).toEqual([
-      ['Books - Dune - Dune [EPUB]', 1],
-    ]);
+    expect(found.map((release) => [release.title, release.files])).toEqual([['Dune [EPUB]', 1]]);
   });
 
   it('makes each book in a folder a release of its own, and keeps an audiobook’s parts together', () => {
@@ -133,8 +131,8 @@ describe('releasesOf', () => {
     );
 
     expect(found.map((release) => [release.title, release.files])).toEqual([
-      ['Ebooks - F - Frankenstein - Mary Shelley [EPUB]', 1],
-      ['Ebooks - F - Faust - Goethe [PDF]', 1],
+      ['Frankenstein - Mary Shelley [EPUB]', 1],
+      ['Faust - Goethe [PDF]', 1],
       ['Audio - Frankenstein (Unabridged)', 2],
     ]);
   });
