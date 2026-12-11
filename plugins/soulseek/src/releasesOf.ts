@@ -30,6 +30,26 @@ type Picked = {
 const MOST_REF_CHARACTERS = 2000;
 
 /**
+ * Names a shared file for itself, without its folder or its extension.
+ *
+ * @param file - The file.
+ * @returns Such as `Dune` for `Books\\Dune\\Dune.epub`.
+ */
+const ownNameOf = (file: SharedFile): string =>
+  file.filename
+    .slice(Math.max(file.filename.lastIndexOf('\\'), file.filename.lastIndexOf('/')) + 1)
+    .replace(/\.[^.]*$/u, '');
+
+/**
+ * Whether a book file is an audiobook, which may come in several parts that belong together.
+ *
+ * @param file - The file.
+ * @returns True for an `.m4b`.
+ */
+const isAudiobookFile = (file: SharedFile): boolean =>
+  extensionOf(file.filename, file.extension) === 'm4b';
+
+/**
  * Turns what people answered a search with into releases, one for each folder of the kind of
  * file asked for that each person shares: songs for music, books for a book, either for a search
  * by hand. An album's discs, each in a folder of its own such as `CD1`, are one release. A folder
@@ -39,7 +59,8 @@ const MOST_REF_CHARACTERS = 2000;
  * from somebody with a free slot come first, then those from the shortest queues and the fastest
  * uploaders. Files somebody keeps locked are left out, and so is anybody with no free slot where
  * the administrator asked for that. Where one song is wanted on its own, each file named for it is a
- * release by itself instead, named for its folder and then for itself.
+ * release by itself instead, named for its folder and then for itself, and so is each book, while an
+ * audiobook's parts in one folder stay together.
  *
  * @param responses - What people answered.
  * @param mode - What was being looked for.
@@ -97,15 +118,23 @@ const releasesOf = (
           (left, right) => left.filename.length - right.filename.length,
         );
 
+        if (mode === 'book') {
+          const listened = files.filter((file) => isAudiobookFile(file));
+
+          return [
+            ...(listened.length === 0 ? [] : [{ folder, files: listened, cover, own: null }]),
+            ...files
+              .filter((file) => !isAudiobookFile(file))
+              .map((file) => ({ folder, files: [file], cover, own: ownNameOf(file) })),
+          ];
+        }
+
         return song === null
           ? files.length === 0
             ? []
             : [{ folder, files, cover, own: null }]
           : files.flatMap((file): Picked[] => {
-              const name = file.filename.slice(
-                Math.max(file.filename.lastIndexOf('\\'), file.filename.lastIndexOf('/')) + 1,
-              );
-              const own = name.replace(/\.[^.]*$/u, '');
+              const own = ownNameOf(file);
 
               return wordsOf(own).includes(song) ? [{ folder, files: [file], cover, own }] : [];
             });
@@ -117,7 +146,9 @@ const releasesOf = (
         const name = own === null ? named : `${named} - ${own}`;
         const format =
           mode === 'book'
-            ? null
+            ? files.length === 1
+              ? extensionOf(files[0]?.filename ?? '', files[0]?.extension).toUpperCase()
+              : null
             : formatOf(
                 files,
                 files.map((file) => extensionOf(file.filename, file.extension)),

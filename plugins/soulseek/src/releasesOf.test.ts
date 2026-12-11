@@ -111,7 +111,32 @@ describe('releasesOf', () => {
       false,
     );
 
-    expect(found.map((release) => [release.title, release.files])).toEqual([['Books - Dune', 1]]);
+    expect(found.map((release) => [release.title, release.files])).toEqual([
+      ['Books - Dune - Dune [EPUB]', 1],
+    ]);
+  });
+
+  it('makes each book in a folder a release of its own, and keeps an audiobook’s parts together', () => {
+    const found = releasesOf(
+      [
+        aResponse({
+          files: [
+            aSong('Ebooks\\F\\Frankenstein - Mary Shelley.epub', { extension: 'epub' }),
+            aSong('Ebooks\\F\\Faust - Goethe.pdf', { extension: 'pdf' }),
+            aSong('Audio\\Frankenstein (Unabridged)\\Part 1.m4b', { extension: 'm4b' }),
+            aSong('Audio\\Frankenstein (Unabridged)\\Part 2.m4b', { extension: 'm4b' }),
+          ],
+        }),
+      ],
+      'book',
+      false,
+    );
+
+    expect(found.map((release) => [release.title, release.files])).toEqual([
+      ['Ebooks - F - Frankenstein - Mary Shelley [EPUB]', 1],
+      ['Ebooks - F - Faust - Goethe [PDF]', 1],
+      ['Audio - Frankenstein (Unabridged)', 2],
+    ]);
   });
 
   it('puts free slots and short queues first, and can leave busy people out', () => {
