@@ -25,8 +25,9 @@ const readRef = (ref: string) => {
 
 /**
  * Asks slskd to download a folder this plugin found, as one batch of its files, written into a
- * folder of the batch's own inside slskd's downloads. The batch's id is the download's id. Somebody
- * gone offline is out of reach; files slskd would not queue at all, a failure.
+ * folder of the batch's own inside slskd's downloads. The batch's id is the download's id. Whoever
+ * shares it being offline, or not answering in time, is a peer away, so Valence tries another;
+ * anything else slskd would not queue is a failure.
  *
  * @param valence - The host.
  * @param release - What to download, which is only ever one this plugin found.
@@ -60,7 +61,10 @@ const addRelease = async (valence: ValenceHost, release: ReleaseIn): Promise<Add
   }
 
   return {
-    refused: { reason: answered.status === 404 ? 'unavailable' : 'failed', message: null },
+    refused: {
+      reason: answered.status === 404 || answered.status === 500 ? 'peerAway' : 'failed',
+      message: null,
+    },
   };
 };
 

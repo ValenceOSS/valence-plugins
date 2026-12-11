@@ -57,7 +57,28 @@ describe('downloading through slskd', () => {
       },
     );
     expect(await addRelease(offline, { kind: 'found', title: 'x', ref: REF })).toEqual({
-      refused: { reason: 'unavailable', message: null },
+      refused: { reason: 'peerAway', message: null },
+    });
+
+    const unanswered = aHost({
+      settings: SETTINGS,
+      answers: slskdAnswers({
+        'POST /transfers/downloads/batches': json(
+          500,
+          'The wait timed out after 5000 milliseconds',
+        ),
+      }).answers,
+    }).host;
+    const refusing = aHost({
+      settings: SETTINGS,
+      answers: slskdAnswers({ 'POST /transfers/downloads/batches': json(400, 'bad') }).answers,
+    }).host;
+
+    expect(await addRelease(unanswered, { kind: 'found', title: 'x', ref: REF })).toEqual({
+      refused: { reason: 'peerAway', message: null },
+    });
+    expect(await addRelease(refusing, { kind: 'found', title: 'x', ref: REF })).toEqual({
+      refused: { reason: 'failed', message: null },
     });
   });
 
