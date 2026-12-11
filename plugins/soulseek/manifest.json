@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "soulseek",
   "name": "Soulseek",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "apiVersion": "^1.6",
   "author": { "name": "Valence", "url": "https://github.com/ValenceOSS" },
   "description": "Finds and downloads music and books on the Soulseek network through your own slskd, for requests and for searches by hand.",

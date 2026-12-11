@@ -7,10 +7,15 @@ import { readSettings } from './readSettings';
 
 const SLSKD = 'slskd';
 
+const ApplicationSchema = z.object({
+  version: z.object({ current: z.string() }),
+  server: z.object({ state: z.string() }),
+});
+
 /**
  * Tries slskd: reads its version, and whether it is signed in to Soulseek, which it must be to
- * search or download anything. A key slskd turns down is a setup problem; no answer at all, out
- * of reach.
+ * search or download anything, from the one answer a read-write key may read. A key slskd turns
+ * down is a setup problem; no answer at all, out of reach.
  *
  * @param valence - The host.
  * @returns Its version and a note where it is not signed in, or why it could not be tried.
@@ -23,21 +28,17 @@ const testSlskd = async (valence: ValenceHost): Promise<TestAnswer> => {
   }
 
   try {
-    const version = await askSlskd(valence, settings, '/application/version');
+    const answered = await askSlskd(valence, settings, '/application');
 
-    if (version.status === 401 || version.status === 403) {
+    if (answered.status === 401 || answered.status === 403) {
       return { refused: { reason: 'notSetUp', message: 'slskd turned down the API key.' } };
     }
 
-    const server = readJsonAs(
-      await askSlskd(valence, settings, '/server'),
-      z.object({ state: z.string() }),
-      SLSKD,
-    );
+    const application = readJsonAs(answered, ApplicationSchema, SLSKD);
 
     return {
-      version: readJsonAs(version, z.string(), SLSKD),
-      note: server.state.includes('LoggedIn')
+      version: application.version.current,
+      note: application.server.state.includes('LoggedIn')
         ? null
         : 'slskd is running but not signed in to Soulseek.',
     };

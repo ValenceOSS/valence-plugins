@@ -21,6 +21,12 @@ const aBatch = (id: string, state: string) => ({
   transfers: [{ id: 't1', state, size: 10, bytesTransferred: 10, averageSpeed: 0 }],
 });
 
+const answering = (answer: { status: number; text: string }) =>
+  aHost({
+    settings: SETTINGS,
+    answers: slskdAnswers({ 'POST /transfers/downloads/batches': answer }).answers,
+  }).host;
+
 describe('downloading through slskd', () => {
   it('queues a found folder as one batch, written into a folder of its own', async () => {
     const { asked, answers } = slskdAnswers({
@@ -46,10 +52,7 @@ describe('downloading through slskd', () => {
   });
 
   it('turns down what it did not find, and says why slskd would not queue it', async () => {
-    const offline = aHost({
-      settings: SETTINGS,
-      answers: slskdAnswers({ 'POST /transfers/downloads/batches': json(404, 'offline') }).answers,
-    }).host;
+    const offline = answering(json(404, 'User some one appears to be offline'));
 
     expect(await addRelease(offline, { kind: 'found', title: 'x', ref: 'not json' })).toMatchObject(
       {
@@ -57,11 +60,51 @@ describe('downloading through slskd', () => {
       },
     );
     expect(await addRelease(offline, { kind: 'found', title: 'x', ref: REF })).toEqual({
-      refused: { reason: 'unavailable', message: null },
+      refused: { reason: 'peerAway', message: null },
     });
+    expect(
+      await addRelease(answering(json(400, 'bad')), { kind: 'found', title: 'x', ref: REF }),
+    ).toEqual({ refused: { reason: 'failed', message: null } });
   });
 
-  it('reports each batch slskd knows, and names the shared folder of one that is done', async () => {
+  it('calls it a peer away only where slskd says the person sharing it is out of reach', async () => {
+    const away = [
+      json(
+        500,
+        'Failed to connect to user some one: Failed to establish a direct or indirect message connection to some one (203.0.113.7:2234)',
+      ),
+      json(
+        500,
+        'Failed to connect to user some one: Failed to negotiate message connection to some one (203.0.113.7:2234): Connection reset',
+      ),
+      json(500, 'The wait timed out after 5000 milliseconds'),
+      { status: 500, text: 'User some one appears to be offline' },
+    ];
+    const failing = [
+      json(
+        500,
+        'The server connection must be connected and logged in to connect to other users (currently: Disconnected)',
+      ),
+      json(500, 'Object reference not set to an instance of an object.'),
+      json(500, 'Two or more files in request are duplicated'),
+      { status: 500, text: '' },
+      { status: 404, text: '' },
+    ];
+
+    for (const answer of away) {
+      expect(await addRelease(answering(answer), { kind: 'found', title: 'x', ref: REF })).toEqual({
+        refused: { reason: 'peerAway', message: null },
+      });
+    }
+
+    for (const answer of failing) {
+      expect(await addRelease(answering(answer), { kind: 'found', title: 'x', ref: REF })).toEqual({
+        refused: { reason: 'failed', message: null },
+      });
+    }
+  });
+
+  it('reports each batch slskd knows, and names the shared folder of each, done or not', async () => {
     const { answers } = slskdAnswers({
       'GET /transfers/downloads/batches/b1': json(200, aBatch('b1', 'Completed, Succeeded')),
       'GET /transfers/downloads/batches/b2': json(200, aBatch('b2', 'InProgress')),
@@ -73,7 +116,8 @@ describe('downloading through slskd', () => {
       expect.objectContaining({ id: 'b2', state: 'downloading' }),
     ]);
     expect(await filesOfBatch(host, { id: 'b1' })).toEqual({ folder: 'valence/b1' });
-    expect(await filesOfBatch(host, { id: 'b2' })).toEqual({
+    expect(await filesOfBatch(host, { id: 'b2' })).toEqual({ folder: 'valence/b2' });
+    expect(await filesOfBatch(host, { id: 'gone' })).toEqual({
       refused: { reason: 'notReady', message: null },
     });
   });

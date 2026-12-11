@@ -12,12 +12,16 @@ import { searchTextOf } from './searchTextOf';
 
 const LOOKS_EVERY_MS = 1000;
 
+const MOST_LOOKS_FOR_ANSWERS = 5;
+
 const SLSKD = 'slskd';
 
 /**
  * Searches Soulseek through slskd for what Valence is looking for: starts a search, looks in on
  * it every second until slskd says it is done or the plugin's time is nearly up, stopping it then,
- * reads what people answered, and throws the search away. A search slskd will not start, because
+ * reads what people answered, looking again for a few seconds where slskd counted answers it has
+ * not yet put in its list, as it does just after a search is stopped, and throws the search away. A
+ * search slskd will not start, because
  * another is still running, comes back as having reached a limit, and anything else that goes
  * wrong as slskd being out of reach.
  *
@@ -41,7 +45,7 @@ const searchSlskd = async (valence: ValenceHost, ask: SearchAsk): Promise<Search
   try {
     const started = await askSlskd(valence, settings, '/searches', 'POST', {
       searchText,
-      searchTimeout: settings.searchSeconds,
+      searchTimeout: settings.searchSeconds * 1000,
       responseLimit: 100,
       fileLimit: 10_000,
       filterResponses: true,
@@ -67,15 +71,28 @@ const searchSlskd = async (valence: ValenceHost, ask: SearchAsk): Promise<Search
       await askSlskd(valence, settings, `/searches/${search.id}`, 'PUT');
     }
 
-    const responses = readJsonAs(
-      await askSlskd(valence, settings, `/searches/${search.id}/responses`),
-      ResponsesSchema,
-      SLSKD,
-    );
+    const readAnswers = async () =>
+      readJsonAs(
+        await askSlskd(valence, settings, `/searches/${search.id}/responses`),
+        ResponsesSchema,
+        SLSKD,
+      );
+    let responses = await readAnswers();
+
+    for (
+      let looks = 0;
+      responses.length === 0 && search.responseCount > 0 && looks < MOST_LOOKS_FOR_ANSWERS;
+      looks += 1
+    ) {
+      await valence.time.wait(LOOKS_EVERY_MS);
+      responses = await readAnswers();
+    }
 
     await askSlskd(valence, settings, `/searches/${search.id}`, 'DELETE');
 
-    return { releases: releasesOf(responses, ask.mode, settings.freeSlotsOnly) };
+    return {
+      releases: releasesOf(responses, ask.mode, settings.freeSlotsOnly, ask.track),
+    };
   } catch (failure) {
     valence.log.warn('Could not search slskd', {
       problem: failure instanceof Error ? failure.message : 'unknown',

@@ -8,22 +8,25 @@ const tried = (routes: Parameters<typeof slskdAnswers>[0]) =>
 
 describe('testSlskd', () => {
   it('reads its version, and says when it is not signed in to Soulseek', async () => {
+    const application = (state: string) => ({
+      version: { full: '0.26.2.0 (0.26.2.0+e472ecd7)', current: '0.26.2.0' },
+      server: { state },
+    });
+
     expect(
-      await tried({
-        'GET /application/version': json(200, '0.26.2'),
-        'GET /server': json(200, { state: 'Connected, LoggedIn' }),
-      }),
-    ).toEqual({ version: '0.26.2', note: null });
-    expect(
-      await tried({
-        'GET /application/version': json(200, '0.26.2'),
-        'GET /server': json(200, { state: 'Disconnected' }),
-      }),
-    ).toEqual({ version: '0.26.2', note: 'slskd is running but not signed in to Soulseek.' });
+      await tried({ 'GET /application': json(200, application('Connected, LoggedIn')) }),
+    ).toEqual({ version: '0.26.2.0', note: null });
+    expect(await tried({ 'GET /application': json(200, application('Disconnected')) })).toEqual({
+      version: '0.26.2.0',
+      note: 'slskd is running but not signed in to Soulseek.',
+    });
   });
 
   it('says a key slskd turns down is a setup problem, and silence is out of reach', async () => {
-    expect(await tried({ 'GET /application/version': json(401, '') })).toMatchObject({
+    expect(await tried({ 'GET /application': json(401, '') })).toMatchObject({
+      refused: { reason: 'notSetUp' },
+    });
+    expect(await tried({ 'GET /application': json(403, '') })).toMatchObject({
       refused: { reason: 'notSetUp' },
     });
     expect(await tried({})).toEqual({ refused: { reason: 'unavailable', message: null } });
