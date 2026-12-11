@@ -26,6 +26,10 @@ own [slskd](https://github.com/slskd/slskd), for requests and for searches by ha
   its folders and how its songs sound, and is judged by your quality profile like any other.
   People with a free upload slot come first. **Search time** sets how long it listens for answers.
   **Only from people with a free slot** leaves out anybody whose uploads are all busy.
+- **Single songs:** when Valence asks for one song on its own, it searches Soulseek for the artist
+  and the song. Each file named for the song becomes a release by itself, named
+  `Artist - Album - 02 Song [FLAC]`, so only that song is downloaded. A Valence too old to ask for
+  songs only ever asks for albums.
 - **Downloading:** a chosen folder is downloaded by slskd as one batch into
   `valence/<id>` inside its downloads folder, and its progress shows in Valence's downloads.
 - **Filing:** once every file has arrived, Valence moves the files from the shared folder into

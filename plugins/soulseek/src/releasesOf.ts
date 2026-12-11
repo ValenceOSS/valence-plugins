@@ -4,6 +4,7 @@ import { AUDIO_EXTENSIONS } from './AUDIO_EXTENSIONS';
 import { BOOK_EXTENSIONS } from './BOOK_EXTENSIONS';
 import { extensionOf } from './extensionOf';
 import { formatOf } from './formatOf';
+import { wordsOf } from './wordsOf';
 import type { FoundRef } from './FoundRefSchema';
 import type { SlskdResponse } from './ResponsesSchema';
 
@@ -15,6 +16,12 @@ type Found = {
   sources: number;
 };
 
+type Picked = {
+  folder: string;
+  files: SlskdResponse['files'][number][];
+  own: string | null;
+};
+
 const MOST_REF_CHARACTERS = 2000;
 
 /**
@@ -24,18 +31,22 @@ const MOST_REF_CHARACTERS = 2000;
  * songs sound after it, and carries everything needed to fetch it again in its reference. Folders
  * from somebody with a free slot come first, then those from the shortest queues and the fastest
  * uploaders. Files somebody keeps locked are left out, and so is anybody with no free slot where
- * the administrator asked for that.
+ * the administrator asked for that. Where one song is wanted on its own, each file named for it is a
+ * release by itself instead, named for its folder and then for itself.
  *
  * @param responses - What people answered.
  * @param mode - What was being looked for.
  * @param freeSlotsOnly - Whether to leave out people whose uploads are all busy.
+ * @param track - The one song wanted on its own, where only a song is.
  * @returns At most as many releases as a search may hand back.
  */
 const releasesOf = (
   responses: readonly SlskdResponse[],
   mode: SearchAsk['mode'],
   freeSlotsOnly: boolean,
+  track: string | null = null,
 ): Found[] => {
+  const song = track === null ? null : wordsOf(track);
   const wanted = (extension: string): boolean =>
     (mode !== 'book' && AUDIO_EXTENSIONS.has(extension)) ||
     (mode !== 'music' && BOOK_EXTENSIONS.has(extension));
@@ -62,9 +73,20 @@ const releasesOf = (
         folders.set(folder, [...(folders.get(folder) ?? []), file]);
       }
 
-      return [...folders.entries()].flatMap(([folder, files]): Found[] => {
+      const sets = [...folders.entries()].flatMap(([folder, files]): Picked[] =>
+        song === null
+          ? [{ folder, files, own: null }]
+          : files.flatMap((file): Picked[] => {
+              const own = file.filename.slice(folder.length).replace(/\.[^.]*$/u, '');
+
+              return wordsOf(own).includes(song) ? [{ folder, files: [file], own }] : [];
+            }),
+      );
+
+      return sets.flatMap(({ folder, files, own }): Found[] => {
         const parts = folder.split(/[\\/]/u).filter((part) => part !== '');
-        const name = parts.length > 0 ? parts.slice(-2).join(' - ') : response.username;
+        const named = parts.length > 0 ? parts.slice(-2).join(' - ') : response.username;
+        const name = own === null ? named : `${named} - ${own}`;
         const format =
           mode === 'book'
             ? null

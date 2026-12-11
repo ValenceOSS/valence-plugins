@@ -75,7 +75,9 @@ const searchSlskd = async (valence: ValenceHost, ask: SearchAsk): Promise<Search
 
     await askSlskd(valence, settings, `/searches/${search.id}`, 'DELETE');
 
-    return { releases: releasesOf(responses, ask.mode, settings.freeSlotsOnly) };
+    return {
+      releases: releasesOf(responses, ask.mode, settings.freeSlotsOnly, ask.track),
+    };
   } catch (failure) {
     valence.log.warn('Could not search slskd', {
       problem: failure instanceof Error ? failure.message : 'unknown',

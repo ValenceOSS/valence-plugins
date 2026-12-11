@@ -100,4 +100,35 @@ describe('releasesOf', () => {
 
     expect(releasesOf([aResponse({ files })], 'music', false)).toEqual([]);
   });
+
+  it('makes each file named for the one song wanted a release by itself', () => {
+    const found = releasesOf(
+      [
+        aResponse({
+          files: [
+            aSong('@@abc\\Music\\Björk\\Homogenic (1997)\\01 Hunter.flac'),
+            aSong('@@abc\\Music\\Björk\\Homogenic (1997)\\02 Jóga.flac'),
+            aSong('@@abc\\Music\\Björk\\Live\\Joga (Live).mp3', {
+              extension: 'mp3',
+              bitRate: 320,
+            }),
+            aSong('@@abc\\Music\\Björk\\Live\\Jogarama.flac'),
+          ],
+        }),
+      ],
+      'music',
+      false,
+      'Jóga',
+    );
+
+    expect(found.map((release) => [release.title, release.files])).toEqual([
+      ['Björk - Homogenic (1997) - 02 Jóga [FLAC]', 1],
+      ['Björk - Live - Joga (Live) [MP3 320]', 1],
+    ]);
+    expect(JSON.parse(found[0]?.ref ?? '{}')).toEqual({
+      u: 'someone',
+      d: '@@abc\\Music\\Björk\\Homogenic (1997)\\',
+      f: [['02 Jóga.flac', 30_000_000]],
+    });
+  });
 });

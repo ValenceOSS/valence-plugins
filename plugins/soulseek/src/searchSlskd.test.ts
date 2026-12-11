@@ -3,7 +3,7 @@ import { searchSlskd } from './searchSlskd';
 import { SETTINGS } from './testing/SETTINGS';
 import { json, slskdAnswers } from './testing/slskdAnswers';
 
-const ASK = { mode: 'music' as const, query: '', artist: 'Björk', album: 'Homogenic' };
+const ASK = { mode: 'music' as const, query: '', artist: 'Björk', album: 'Homogenic', track: null };
 
 const RESPONSES = [
   {
