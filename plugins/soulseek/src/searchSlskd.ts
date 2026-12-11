@@ -41,7 +41,7 @@ const searchSlskd = async (valence: ValenceHost, ask: SearchAsk): Promise<Search
   try {
     const started = await askSlskd(valence, settings, '/searches', 'POST', {
       searchText,
-      searchTimeout: settings.searchSeconds,
+      searchTimeout: settings.searchSeconds * 1000,
       responseLimit: 100,
       fileLimit: 10_000,
       filterResponses: true,

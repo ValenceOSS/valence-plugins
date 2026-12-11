@@ -37,7 +37,7 @@ describe('searchSlskd', () => {
     });
     expect(JSON.parse(asked[0]?.body ?? '{}')).toMatchObject({
       searchText: 'Björk Homogenic',
-      searchTimeout: 5,
+      searchTimeout: 5000,
     });
     expect(asked[0]?.url).toBe('http://slskd.lan:5030/api/v0/searches');
     expect(host.time.wait).toHaveBeenCalledTimes(2);
