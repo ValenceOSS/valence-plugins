@@ -4,10 +4,27 @@ import type { Batch } from './BatchSchema';
 import { isCoverFile } from './isCoverFile';
 
 /**
+ * Whether a queued batch waits on the person sharing it, who is sending to others first, and how
+ * far along their queue its nearest file is, where they have said.
+ *
+ * @param transfers - The batch's files.
+ * @returns Its place in their queue, or null where it waits in slskd's own.
+ */
+const sharerQueueOf = (transfers: Batch['transfers']): { place: number | null } | null => {
+  const waiting = transfers.filter((transfer) => transfer.state.includes('Remotely'));
+  const places = waiting.flatMap((transfer) =>
+    (transfer.placeInQueue ?? 0) > 0 ? [transfer.placeInQueue ?? 0] : [],
+  );
+
+  return waiting.length === 0 ? null : { place: places.length === 0 ? null : Math.min(...places) };
+};
+
+/**
  * How a batch of downloads is going, as one download: done once every file has finished and every
  * song or book has arrived, a cover picture that did not being no loss, failed once every file has
  * finished and a song or book did not arrive, downloading while any file is coming in, and queued
- * otherwise. A batch slskd queued nothing for has failed.
+ * otherwise, saying so where the person sharing it is what it waits on. A batch slskd queued
+ * nothing for has failed.
  *
  * @param batch - The batch, as slskd reports it.
  * @returns How it is going, as the SDK describes a download.
@@ -62,7 +79,7 @@ const stateOfBatch = (batch: Batch): z.input<typeof DownloadStatusSchema> => {
         secondsLeft:
           bytesPerSecond === 0 ? null : Math.round((sizeBytes - doneBytes) / bytesPerSecond),
       }
-    : { ...base, state: 'queued' };
+    : { ...base, state: 'queued', sharerQueue: sharerQueueOf(transfers) };
 };
 
 export { stateOfBatch };

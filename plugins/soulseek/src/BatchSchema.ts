@@ -13,6 +13,7 @@ const BatchSchema = z.object({
         bytesTransferred: z.number().nonnegative().default(0),
         averageSpeed: z.number().nonnegative().default(0),
         exception: z.string().nullish(),
+        placeInQueue: z.number().int().nullish(),
       }),
     )
     .nullish()

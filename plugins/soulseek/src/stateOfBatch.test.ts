@@ -27,6 +27,25 @@ describe('stateOfBatch', () => {
     });
   });
 
+  it('says when it waits on the person sharing it, and how far along their queue', () => {
+    const remote = aBatch(['Queued, Remotely', 'Queued, Remotely'], 0);
+
+    expect(stateOfBatch(remote)).toMatchObject({ state: 'queued', sharerQueue: { place: null } });
+    expect(
+      stateOfBatch({
+        ...remote,
+        transfers: remote.transfers.map((transfer, at) => ({
+          ...transfer,
+          placeInQueue: at === 0 ? 7 : 4,
+        })),
+      }),
+    ).toMatchObject({ sharerQueue: { place: 4 } });
+    expect(stateOfBatch(aBatch(['Queued, Locally'], 0))).toMatchObject({
+      state: 'queued',
+      sharerQueue: null,
+    });
+  });
+
   it('is done once every song has arrived, whether or not its cover did', () => {
     const names = ['Music\\Album\\01 Song.flac', 'Music\\Album\\cover.jpg'];
 
