@@ -18,6 +18,52 @@ const aResponse = (more: Partial<SlskdResponse>): SlskdResponse => ({
 });
 
 describe('releasesOf', () => {
+  it('makes one release of an album whose discs are in folders of their own, with its cover', () => {
+    const found = releasesOf(
+      [
+        aResponse({
+          files: [
+            aSong('@@abc\\Music\\Pink Floyd\\The Wall (1979)\\CD1\\01 In the Flesh.flac'),
+            aSong('@@abc\\Music\\Pink Floyd\\The Wall (1979)\\CD2\\01 Hey You.flac'),
+            aSong('@@abc\\Music\\Pink Floyd\\The Wall (1979)\\CD2\\folder.jpg', {
+              extension: 'jpg',
+              size: 90_000,
+            }),
+            aSong('@@abc\\Music\\Pink Floyd\\The Wall (1979)\\cover.jpg', {
+              extension: 'jpg',
+              size: 80_000,
+            }),
+          ],
+        }),
+      ],
+      'music',
+      false,
+    );
+
+    expect(found.map((release) => [release.title, release.files, release.sizeBytes])).toEqual([
+      ['Pink Floyd - The Wall (1979) [FLAC]', 2, 60_000_000],
+    ]);
+    expect(JSON.parse(found[0]?.ref ?? '{}')).toEqual({
+      u: 'someone',
+      d: '@@abc\\Music\\Pink Floyd\\The Wall (1979)\\',
+      f: [
+        ['CD1\\01 In the Flesh.flac', 30_000_000],
+        ['CD2\\01 Hey You.flac', 30_000_000],
+        ['cover.jpg', 80_000],
+      ],
+    });
+  });
+
+  it('makes no release of a folder holding nothing but a cover', () => {
+    expect(
+      releasesOf(
+        [aResponse({ files: [aSong('Music\\Album\\cover.jpg', { extension: 'jpg' })] })],
+        'music',
+        false,
+      ),
+    ).toEqual([]);
+  });
+
   it('makes one release of each folder somebody shares, named for it and how it sounds', () => {
     const [release] = releasesOf(
       [
@@ -40,6 +86,7 @@ describe('releasesOf', () => {
         f: [
           ['01 Hunter.flac', 30_000_000],
           ['02 Jóga.flac', 30_000_000],
+          ['cover.jpg', 30_000_000],
         ],
       }),
       title: 'Björk - Homogenic (1997) [FLAC 24bit]',
@@ -129,6 +176,30 @@ describe('releasesOf', () => {
       u: 'someone',
       d: '@@abc\\Music\\Björk\\Homogenic (1997)\\',
       f: [['02 Jóga.flac', 30_000_000]],
+    });
+  });
+
+  it('brings the cover of the album a song is on with the song', () => {
+    const [found] = releasesOf(
+      [
+        aResponse({
+          files: [
+            aSong('Music\\Björk\\Homogenic\\CD1\\02 Jóga.flac'),
+            aSong('Music\\Björk\\Homogenic\\cover.jpg', { extension: 'jpg', size: 1000 }),
+          ],
+        }),
+      ],
+      'music',
+      false,
+      'Jóga',
+    );
+
+    expect(found?.title).toBe('Björk - Homogenic - 02 Jóga [FLAC]');
+    expect(JSON.parse(found?.ref ?? '{}')).toMatchObject({
+      f: [
+        ['CD1\\02 Jóga.flac', 30_000_000],
+        ['cover.jpg', 1000],
+      ],
     });
   });
 });

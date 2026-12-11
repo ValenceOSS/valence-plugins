@@ -7,6 +7,7 @@ const BatchSchema = z.object({
     .array(
       z.object({
         id: z.string(),
+        filename: z.string().default(''),
         state: z.string(),
         size: z.number().nonnegative(),
         bytesTransferred: z.number().nonnegative().default(0),

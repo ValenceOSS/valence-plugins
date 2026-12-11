@@ -1,9 +1,11 @@
 import type { SearchAsk } from '@ValenceSDK/downloadClients/SearchAskSchema';
 import { MOST_FOUND } from '@ValenceSDK/downloadClients/SearchAnswerSchema';
+import { albumFolderOf } from './albumFolderOf';
 import { AUDIO_EXTENSIONS } from './AUDIO_EXTENSIONS';
 import { BOOK_EXTENSIONS } from './BOOK_EXTENSIONS';
 import { extensionOf } from './extensionOf';
 import { formatOf } from './formatOf';
+import { isCoverFile } from './isCoverFile';
 import { wordsOf } from './wordsOf';
 import type { FoundRef } from './FoundRefSchema';
 import type { SlskdResponse } from './ResponsesSchema';
@@ -16,9 +18,12 @@ type Found = {
   sources: number;
 };
 
+type SharedFile = SlskdResponse['files'][number];
+
 type Picked = {
   folder: string;
-  files: SlskdResponse['files'][number][];
+  files: SharedFile[];
+  cover: SharedFile | null;
   own: string | null;
 };
 
@@ -27,8 +32,10 @@ const MOST_REF_CHARACTERS = 2000;
 /**
  * Turns what people answered a search with into releases, one for each folder of the kind of
  * file asked for that each person shares: songs for music, books for a book, either for a search
- * by hand. A folder is named for itself and the folder it is in, as `Artist - Album`, with how its
- * songs sound after it, and carries everything needed to fetch it again in its reference. Folders
+ * by hand. An album's discs, each in a folder of its own such as `CD1`, are one release. A folder
+ * is named for itself and the folder it is in, as `Artist - Album`, with how its songs sound after
+ * it, and carries everything needed to fetch it again in its reference, its cover picture with
+ * its songs where it has one. Folders
  * from somebody with a free slot come first, then those from the shortest queues and the fastest
  * uploaders. Files somebody keeps locked are left out, and so is anybody with no free slot where
  * the administrator asked for that. Where one song is wanted on its own, each file named for it is a
@@ -60,30 +67,51 @@ const releasesOf = (
         right.uploadSpeed - left.uploadSpeed,
     )
     .flatMap((response) => {
-      const folders = new Map<string, SlskdResponse['files'][number][]>();
+      const folders = new Map<string, { files: SharedFile[]; covers: SharedFile[] }>();
 
       for (const file of response.files) {
-        if (file.isLocked === true || !wanted(extensionOf(file.filename, file.extension))) {
+        const isWanted = wanted(extensionOf(file.filename, file.extension));
+
+        if (
+          file.isLocked === true ||
+          (!isWanted && (mode === 'book' || !isCoverFile(file.filename)))
+        ) {
           continue;
         }
 
         const cut = Math.max(file.filename.lastIndexOf('\\'), file.filename.lastIndexOf('/'));
-        const folder = file.filename.slice(0, cut + 1);
+        const own = file.filename.slice(0, cut + 1);
+        const folder = mode === 'book' ? own : albumFolderOf(own);
+        const held = folders.get(folder) ?? { files: [], covers: [] };
 
-        folders.set(folder, [...(folders.get(folder) ?? []), file]);
+        folders.set(
+          folder,
+          isWanted
+            ? { ...held, files: [...held.files, file] }
+            : { ...held, covers: [...held.covers, file] },
+        );
       }
 
-      const sets = [...folders.entries()].flatMap(([folder, files]): Picked[] =>
-        song === null
-          ? [{ folder, files, own: null }]
+      const sets = [...folders.entries()].flatMap(([folder, { files, covers }]): Picked[] => {
+        const [cover = null] = covers.toSorted(
+          (left, right) => left.filename.length - right.filename.length,
+        );
+
+        return song === null
+          ? files.length === 0
+            ? []
+            : [{ folder, files, cover, own: null }]
           : files.flatMap((file): Picked[] => {
-              const own = file.filename.slice(folder.length).replace(/\.[^.]*$/u, '');
+              const name = file.filename.slice(
+                Math.max(file.filename.lastIndexOf('\\'), file.filename.lastIndexOf('/')) + 1,
+              );
+              const own = name.replace(/\.[^.]*$/u, '');
 
-              return wordsOf(own).includes(song) ? [{ folder, files: [file], own }] : [];
-            }),
-      );
+              return wordsOf(own).includes(song) ? [{ folder, files: [file], cover, own }] : [];
+            });
+      });
 
-      return sets.flatMap(({ folder, files, own }): Found[] => {
+      return sets.flatMap(({ folder, files, cover, own }): Found[] => {
         const parts = folder.split(/[\\/]/u).filter((part) => part !== '');
         const named = parts.length > 0 ? parts.slice(-2).join(' - ') : response.username;
         const name = own === null ? named : `${named} - ${own}`;
@@ -97,7 +125,10 @@ const releasesOf = (
         const found: FoundRef = {
           u: response.username,
           d: folder,
-          f: files.map((file) => [file.filename.slice(folder.length), file.size]),
+          f: [...files, ...(cover === null ? [] : [cover])].map((file) => [
+            file.filename.slice(folder.length),
+            file.size,
+          ]),
         };
         const ref = JSON.stringify(found);
 

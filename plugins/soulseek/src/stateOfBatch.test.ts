@@ -1,11 +1,12 @@
 import type { Batch } from './BatchSchema';
 import { stateOfBatch } from './stateOfBatch';
 
-const aBatch = (states: string[], transferred = 50): Batch => ({
+const aBatch = (states: string[], transferred = 50, names: string[] = []): Batch => ({
   id: 'batch-1',
   username: 'someone',
   transfers: states.map((state, at) => ({
     id: `t${at.toString()}`,
+    filename: names[at] ?? `Music\\Album\\0${at.toString()} Song.flac`,
     state,
     size: 100,
     bytesTransferred: transferred,
@@ -24,6 +25,20 @@ describe('stateOfBatch', () => {
       progress: 1,
       sizeBytes: 200,
     });
+  });
+
+  it('is done once every song has arrived, whether or not its cover did', () => {
+    const names = ['Music\\Album\\01 Song.flac', 'Music\\Album\\cover.jpg'];
+
+    expect(
+      stateOfBatch(aBatch(['Completed, Succeeded', 'Completed, Rejected'], 100, names)).state,
+    ).toBe('done');
+    expect(
+      stateOfBatch(aBatch(['Completed, Succeeded', 'Queued, Remotely'], 100, names)).state,
+    ).toBe('queued');
+    expect(
+      stateOfBatch(aBatch(['Completed, Rejected', 'Completed, Succeeded'], 100, names)).state,
+    ).toBe('failed');
   });
 
   it('is downloading while a file is coming in, saying how fast and how long', () => {
