@@ -33,4 +33,20 @@ describe('rememberAccount', () => {
     await expect(rememberAccount(host, 'p1', 'mal')).rejects.toThrow('MyAnimeList answered 500');
     expect(stored.size).toBe(0);
   });
+
+  it('keeps no name that arrives once the list has been connected again', async () => {
+    const { host, stored } = aHost({
+      connections: { 'p1:anilist': { accessToken: 'b', account: null } },
+      answers: () => ({ status: 200, text: JSON.stringify({ data: { Viewer: { name: 'ada' } } }) }),
+    });
+
+    vi.mocked(host.accounts.connection).mockResolvedValueOnce({
+      accessToken: 'a',
+      account: null,
+      expiresAt: null,
+    });
+
+    expect(await rememberAccount(host, 'p1', 'anilist')).toBeNull();
+    expect(stored.size).toBe(0);
+  });
 });

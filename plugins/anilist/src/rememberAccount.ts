@@ -15,12 +15,13 @@ const MalUserSchema = z.object({ name: z.string() });
 
 /**
  * Asks AniList or MyAnimeList who somebody connected as and keeps the name for the page, since
- * Valence keeps only the token.
+ * Valence keeps only the token. A name that arrives once the account has been connected again is
+ * dropped, so it can't replace the newer account's.
  *
  * @param valence - The host.
  * @param profileId - Whose account.
  * @param provider - Which list.
- * @returns The name, or nothing where that list is not connected.
+ * @returns The name, or nothing where that list is not connected or was connected again meanwhile.
  */
 const rememberAccount = async (
   valence: ValenceHost,
@@ -47,6 +48,12 @@ const rememberAccount = async (
           MalUserSchema,
           'MyAnimeList',
         ).name;
+
+  const now = await valence.accounts.connection(profileId, provider);
+
+  if (now?.accessToken !== connection.accessToken) {
+    return null;
+  }
 
   await valence.storage.set(accountKeyFor(profileId, provider), name);
 

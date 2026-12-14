@@ -13,6 +13,26 @@ import { renderImport } from './renderImport';
 import { startMusicImport } from './startMusicImport';
 
 /**
+ * Queues the next step of somebody's import to run at once, saying so where it couldn't be queued.
+ *
+ * @param context - The host and whose import.
+ * @returns Why it couldn't be queued, or nothing where it was.
+ */
+const carryOnSoon = async ({ valence, viewer }: SurfaceContext): Promise<string | null> => {
+  try {
+    await carryOnLater(valence, viewer.profileId, 0);
+
+    return null;
+  } catch (failure) {
+    valence.log.warn('Could not queue a playlist import', {
+      problem: failure instanceof Error ? failure.message : 'unknown',
+    });
+
+    return 'The import will carry on within 15 minutes.';
+  }
+};
+
+/**
  * Does what somebody pressed on the import page, then shows it again, with a sentence where it
  * could not be done. An import is started here and carried on by a job in the background, a few
  * songs at a time; a new one waits for the one under way to finish.
@@ -30,9 +50,7 @@ const actOnImport = async (
   const { valence, viewer } = context;
 
   if (request.action.id === 'continue') {
-    await carryOnLater(valence, viewer.profileId, 0);
-
-    return renderImport(context);
+    return renderImport(context, await carryOnSoon(context));
   }
 
   if (request.action.id === 'stop') {
@@ -109,9 +127,7 @@ const actOnImport = async (
     IMPORTING.delete(starting);
   }
 
-  await carryOnLater(valence, viewer.profileId, 0);
-
-  return renderImport(context);
+  return renderImport(context, await carryOnSoon(context));
 };
 
 export { actOnImport };

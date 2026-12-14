@@ -326,4 +326,22 @@ describe('the import page', () => {
     expect(host.notifications.send).not.toHaveBeenCalled();
     expect(blocks).toContainEqual(expect.objectContaining({ type: 'textField', field: 'link' }));
   });
+
+  it('says when the import will carry on where its next step could not be queued', async () => {
+    const { host } = aHost();
+
+    vi.mocked(host.jobs.enqueue).mockRejectedValueOnce(new Error('Too many jobs waiting'));
+
+    const page = await actOnImport(
+      contextFor(host),
+      { action: { id: 'continue' }, fields: {} },
+      NOW,
+    );
+
+    expect(page.blocks[0]).toEqual({
+      type: 'notice',
+      tone: 'danger',
+      text: 'The import will carry on within 15 minutes.',
+    });
+  });
 });
