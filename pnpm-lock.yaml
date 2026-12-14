@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@valence/plugin-sdk':
-        specifier: git+https://github.com/ValenceOSS/Valence.git#7dc2a4633d729a0c00555efb73ba57eb24593ebe&path:/packages/plugin-sdk
-        version: https://codeload.github.com/ValenceOSS/Valence/tar.gz/7dc2a4633d729a0c00555efb73ba57eb24593ebe#path:/packages/plugin-sdk
+        specifier: git+https://github.com/ValenceOSS/Valence.git#5b5c4eb9a141a357fad06749dd500becc95d1106&path:/packages/plugin-sdk
+        version: https://codeload.github.com/ValenceOSS/Valence/tar.gz/5b5c4eb9a141a357fad06749dd500becc95d1106#path:/packages/plugin-sdk
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -312,8 +312,8 @@ packages:
   '@types/node@24.19.1':
     resolution: {integrity: sha512-aS3/DG0oM05K0RIXXP+hKjinGG5IgSSVGzswZxW3O0sS3pH4/fycXundUC9XsszgKCk4gHXylTEK6hyFxVxnoQ==}
 
-  '@valence/plugin-sdk@https://codeload.github.com/ValenceOSS/Valence/tar.gz/7dc2a4633d729a0c00555efb73ba57eb24593ebe#path:/packages/plugin-sdk':
-    resolution: {gitHosted: true, path: /packages/plugin-sdk, tarball: https://codeload.github.com/ValenceOSS/Valence/tar.gz/7dc2a4633d729a0c00555efb73ba57eb24593ebe}
+  '@valence/plugin-sdk@https://codeload.github.com/ValenceOSS/Valence/tar.gz/5b5c4eb9a141a357fad06749dd500becc95d1106#path:/packages/plugin-sdk':
+    resolution: {gitHosted: true, path: /packages/plugin-sdk, tarball: https://codeload.github.com/ValenceOSS/Valence/tar.gz/5b5c4eb9a141a357fad06749dd500becc95d1106}
     version: 0.0.0
 
   '@vitest/expect@4.1.11':
@@ -781,7 +781,7 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
-  '@valence/plugin-sdk@https://codeload.github.com/ValenceOSS/Valence/tar.gz/7dc2a4633d729a0c00555efb73ba57eb24593ebe#path:/packages/plugin-sdk':
+  '@valence/plugin-sdk@https://codeload.github.com/ValenceOSS/Valence/tar.gz/5b5c4eb9a141a357fad06749dd500becc95d1106#path:/packages/plugin-sdk':
     dependencies:
       zod: 4.6.7
 
