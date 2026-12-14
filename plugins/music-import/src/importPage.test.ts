@@ -2,6 +2,7 @@ import type { SurfaceBlock } from '@ValenceSDK/surface/SurfaceBlockSchema';
 import { SurfaceSchema } from '@ValenceSDK/surface/SurfaceSchema';
 import { aHost } from '@Shared/testing/aHost';
 import { actOnImport } from './actOnImport';
+import { carryOnImport } from './carryOnImport';
 import { renderImport } from './renderImport';
 import { spotifyAnswers } from './testing/spotifyAnswers';
 
@@ -18,6 +19,11 @@ const contextFor = (host: ReturnType<typeof aHost>['host']) => ({
   subject: null,
 });
 
+const aCarryOnJob = (host: ReturnType<typeof aHost>['host']) => ({
+  valence: host,
+  job: { id: 'j1', kind: 'carry-on', attempt: 1, profileId: 'p1' },
+});
+
 describe('the import page', () => {
   it('offers a link box, and a Spotify connection once an administrator has set Spotify up', async () => {
     const plain = flatten(SurfaceSchema.parse(await renderImport(contextFor(aHost().host))).blocks);
@@ -26,7 +32,12 @@ describe('the import page', () => {
     );
 
     expect(plain).toContainEqual(expect.objectContaining({ type: 'textField', field: 'link' }));
-    expect(plain).toContainEqual(expect.objectContaining({ type: 'text', tone: 'muted' }));
+    expect(plain).toContainEqual(
+      expect.objectContaining({
+        type: 'notice',
+        text: expect.stringContaining("Spotify's client id"),
+      }),
+    );
     expect(ready).toContainEqual(
       expect.objectContaining({
         type: 'button',
@@ -55,20 +66,43 @@ describe('the import page', () => {
     );
   });
 
-  it('imports a playlist from a connected account and shows how it went', async () => {
+  it('imports a playlist from a connected account in the background and shows how it went', async () => {
     const { host } = aHost({
       connections: { 'p1:spotify': { accessToken: 'mine', account: null } },
       answers: spotifyAnswers,
     });
-    const page = await actOnImport(
-      contextFor(host),
-      {
-        action: { id: 'import-spotify', payload: { playlist: 'mix1' } },
-        fields: { shouldRequest: false },
-      },
-      NOW,
+    const started = SurfaceSchema.parse(
+      await actOnImport(
+        contextFor(host),
+        {
+          action: { id: 'import-spotify', payload: { playlist: 'mix1' } },
+          fields: { shouldRequest: false },
+        },
+        NOW,
+      ),
     );
-    const blocks = flatten(SurfaceSchema.parse(page).blocks);
+
+    expect(started.redrawAfterSeconds).toBe(5);
+    expect(host.jobs.enqueue).toHaveBeenCalledWith('carry-on', null, {
+      key: 'carry-on:p1',
+      profileId: 'p1',
+      afterSeconds: 0,
+    });
+
+    await carryOnImport(aCarryOnJob(host), NOW);
+
+    const page = SurfaceSchema.parse(await renderImport(contextFor(host)));
+    const blocks = flatten(page.blocks);
+
+    expect(page.redrawAfterSeconds).toBeUndefined();
+    expect(blocks).toContainEqual(
+      expect.objectContaining({
+        type: 'row',
+        label: 'Spotify',
+        detail: 'Connected as Marques',
+        actionLabel: 'Disconnect',
+      }),
+    );
 
     expect(blocks).toContainEqual(
       expect.objectContaining({ type: 'notice', tone: 'success', title: 'Running imported' }),
@@ -78,7 +112,7 @@ describe('the import page', () => {
     );
   });
 
-  it('shows an import part way, with a way to carry on', async () => {
+  it('carries a long import on a step at a time, showing how far it has got', async () => {
     const { host, stored } = aHost();
 
     stored.set('import:p1', {
@@ -100,12 +134,22 @@ describe('the import page', () => {
       finishedAt: null,
     });
 
-    const blocks = flatten(
-      (await actOnImport(contextFor(host), { action: { id: 'continue' }, fields: {} }, NOW)).blocks,
-    );
+    await carryOnImport(aCarryOnJob(host), NOW);
 
+    const page = SurfaceSchema.parse(await renderImport(contextFor(host)));
+    const blocks = flatten(page.blocks);
+
+    expect(page.redrawAfterSeconds).toBe(5);
     expect(blocks).toContainEqual(expect.objectContaining({ type: 'progress', value: 25 / 40 }));
+    expect(blocks).toContainEqual(
+      expect.objectContaining({ type: 'text', text: expect.stringContaining('in the background') }),
+    );
     expect(blocks.some((block) => block.type === 'textField')).toBe(false);
+    expect(host.jobs.enqueue).toHaveBeenCalledWith('carry-on', null, {
+      key: 'carry-on:p1',
+      profileId: 'p1',
+      afterSeconds: 5,
+    });
   });
 
   it('waits for an import under way before starting another', async () => {
@@ -281,5 +325,23 @@ describe('the import page', () => {
     expect(stored.has('requestMissing:p1:playlist-1')).toBe(false);
     expect(host.notifications.send).not.toHaveBeenCalled();
     expect(blocks).toContainEqual(expect.objectContaining({ type: 'textField', field: 'link' }));
+  });
+
+  it('says when the import will carry on where its next step could not be queued', async () => {
+    const { host } = aHost();
+
+    vi.mocked(host.jobs.enqueue).mockRejectedValueOnce(new Error('Too many jobs waiting'));
+
+    const page = await actOnImport(
+      contextFor(host),
+      { action: { id: 'continue' }, fields: {} },
+      NOW,
+    );
+
+    expect(page.blocks[0]).toEqual({
+      type: 'notice',
+      tone: 'danger',
+      text: 'The import will carry on within 15 minutes.',
+    });
   });
 });

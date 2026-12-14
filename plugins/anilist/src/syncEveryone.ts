@@ -17,6 +17,8 @@ const OLD_KEYS_AT_A_TIME = 500;
 
 const OLD_PREFIXES = ['episode:', 'series:'] as const;
 
+const ACCOUNTS = 'account:';
+
 /**
  * The scheduled run: carries on any import under way, and once a day reads again the lists of
  * everyone who has imported, so progress made elsewhere reaches Valence too. Nobody's list is read
@@ -40,9 +42,14 @@ const syncEveryone = async (
   const profiles = await valence.profiles.list();
   const everyone = new Set(profiles.map((profile) => profile.id));
 
-  for (const key of await valence.storage.keys(jobKeyFor(''))) {
-    const profileId = key.slice(jobKeyFor('').length);
+  const holders = [
+    ...(await valence.storage.keys(jobKeyFor(''))).map((key) => key.slice(jobKeyFor('').length)),
+    ...(await valence.storage.keys(ACCOUNTS)).map(
+      (key) => key.slice(ACCOUNTS.length).split(':')[0] ?? '',
+    ),
+  ];
 
+  for (const profileId of new Set(holders)) {
     if (!everyone.has(profileId)) {
       await forgetProfile(valence, profileId).catch((failure: unknown) => {
         valence.log.warn('Could not let go of a removed profile', {

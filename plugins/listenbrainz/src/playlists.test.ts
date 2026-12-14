@@ -384,6 +384,29 @@ describe('the page', () => {
     expect(toggles).toEqual(['Scrobble songs I play', 'Loved on Last.fm']);
   });
 
+  it('saves each switch as soon as it is switched, with no Save button, and disconnects from a button of its own', async () => {
+    const { host, stored } = aHost({ settings: LASTFM_KEYS });
+
+    stored.set('lastfm:p1', { sessionKey: 'session-key', user: 'marques' });
+
+    const blocks = flatten(SurfaceSchema.parse(await renderListening(contextFor(host))).blocks);
+
+    expect(blocks.flatMap((block) => (block.type === 'toggle' ? [block.action] : []))).toEqual([
+      { id: 'save' },
+      { id: 'save' },
+    ]);
+    expect(blocks.some((block) => block.type === 'button' && block.label === 'Save')).toBe(false);
+    expect(blocks).toContainEqual(
+      expect.objectContaining({
+        type: 'row',
+        label: 'Last.fm',
+        detail: 'Connected as marques',
+        actionLabel: 'Disconnect',
+        action: expect.objectContaining({ id: 'disconnect-lastfm' }),
+      }),
+    );
+  });
+
   it('keeps the choice of a playlist whose service is not connected now', async () => {
     const { host, stored } = aHost({ settings: LASTFM_KEYS });
 

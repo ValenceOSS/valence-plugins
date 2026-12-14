@@ -1,6 +1,6 @@
 # AniList and MyAnimeList
 
-Keeps what you watch in Valence and your anime list in step.
+Keeps what you watch in Valence and your anime list in step. Needs Valence 1.11.0 or later.
 
 - **Import:** connect AniList, MyAnimeList or both from **Account → Anime tracking**, then import.
   The lists keep a season, or half of one, per entry, while a library keeps the whole show, so each
@@ -17,8 +17,8 @@ Keeps what you watch in Valence and your anime list in step.
 - **On a programme's page:** a panel shows you which entries on your own lists it was matched to,
   with links to them.
 
-Long lists are imported a few shows at a time, so the page stays quick and a schedule finishes the
-rest.
+Long lists are imported a few shows at a time in the background, and the page shows how far it has
+got.
 
 ## Setting it up
 
@@ -32,11 +32,11 @@ on the plugin's settings, and fills in the plugin's settings:
 
 ## What it asks for
 
-| Permission                       | Why                                                                                                  |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Network: AniList and MyAnimeList | To read and update your lists                                                                        |
-| Accounts: AniList, MyAnimeList   | To act for you on each, only once you connect it                                                     |
-| Library: read                    | To find each show and its episodes                                                                   |
-| Viewing: write                   | To mark episodes watched, and to read what you have finished                                         |
-| Storage: 20 MB                   | To remember your matches and how far an import has got, and to forget them when a profile is removed |
-| Notifications                    | To tell you when an import finishes                                                                  |
+| Permission                       | Why                                                                                                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Network: AniList and MyAnimeList | To read and update your lists                                                                                        |
+| Accounts: AniList, MyAnimeList   | To act for you on each, only once you connect it                                                                     |
+| Library: read                    | To find each show and its episodes                                                                                   |
+| Viewing: write                   | To mark episodes watched, and to read what you have finished                                                         |
+| Storage: 20 MB                   | To remember your matches, how far an import has got and your usernames, and to forget them when a profile is removed |
+| Notifications                    | To tell you when an import finishes                                                                                  |

@@ -1,6 +1,6 @@
 # Trakt
 
-Keeps what you watch in Valence and your Trakt history in step.
+Keeps what you watch in Valence and your Trakt history in step. Needs Valence 1.11.0 or later.
 
 - **Import:** connect Trakt from **Account → Trakt** and your history is imported. Each film is
   found in the library by its TMDB or IMDb id, or by an exact title from a year no more than one
@@ -15,8 +15,8 @@ Keeps what you watch in Valence and your Trakt history in step.
 - **Once a day:** the plays added to Trakt since the last check are read, so watching in other apps
   reaches Valence too. Plays added on Trakt with an earlier date arrive when you import again.
 
-Long histories are imported a few pages at a time, so the page stays quick and a schedule finishes
-the rest. You are told how it went when it is done.
+Long histories are imported a few pages at a time in the background, and the page shows how far it
+has got. You are told how it went when it is done.
 
 ## Setting it up
 

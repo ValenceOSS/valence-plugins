@@ -2,6 +2,7 @@ import type { SurfaceBlock } from '@ValenceSDK/surface/SurfaceBlockSchema';
 import { SurfaceSchema } from '@ValenceSDK/surface/SurfaceSchema';
 import { aHost } from '@Shared/testing/aHost';
 import { actOnHistory } from './actOnHistory';
+import { carryOnHistory } from './carryOnHistory';
 import { renderHistory } from './renderHistory';
 import { aFilmPlay } from './testing/aTraktPlay';
 import { traktAnswers } from './testing/traktAnswers';
@@ -18,6 +19,11 @@ const contextFor = (host: ReturnType<typeof aHost>['host']) => ({
   valence: host,
   viewer: { profileId: 'p1', isAdmin: false, nodes: [] },
   subject: null,
+});
+
+const aCarryOnJob = (host: ReturnType<typeof aHost>['host']) => ({
+  valence: host,
+  job: { id: 'j1', kind: 'carry-on', attempt: 1, profileId: 'p1' },
 });
 
 const blocksOf = async (host: ReturnType<typeof aHost>['host']) =>
@@ -65,7 +71,7 @@ describe('the Trakt page', () => {
     expect(stored.has('account:p1')).toBe(false);
   });
 
-  it('imports, then shows how it went and what the library does not have', async () => {
+  it('imports in the background, then shows how it went and what the library does not have', async () => {
     const { host } = aHost({
       settings: { traktClientId: 'client' },
       connections: { 'p1:trakt': { accessToken: 't', account: null } },
@@ -75,11 +81,20 @@ describe('the Trakt page', () => {
       ]),
       library: traktLibrary(),
     });
-    const blocks = flatten(
-      SurfaceSchema.parse(
-        await actOnHistory(contextFor(host), { action: { id: 'import' }, fields: {} }, NOW),
-      ).blocks,
+    const started = SurfaceSchema.parse(
+      await actOnHistory(contextFor(host), { action: { id: 'import' }, fields: {} }, NOW),
     );
+
+    expect(started.redrawAfterSeconds).toBe(5);
+    expect(host.jobs.enqueue).toHaveBeenCalledWith('carry-on', null, {
+      key: 'carry-on:p1',
+      profileId: 'p1',
+      afterSeconds: 0,
+    });
+
+    await carryOnHistory(aCarryOnJob(host), NOW);
+
+    const blocks = await blocksOf(host);
 
     expect(blocks).toContainEqual(
       expect.objectContaining({
@@ -98,7 +113,7 @@ describe('the Trakt page', () => {
     );
   });
 
-  it('says so when Trakt cannot be reached, keeping the import to carry on later', async () => {
+  it('keeps an import to carry on later where Trakt cannot be reached, and says it carries on', async () => {
     const { host, stored } = aHost({
       settings: { traktClientId: 'client' },
       connections: { 'p1:trakt': { accessToken: 't', account: null } },
@@ -106,19 +121,29 @@ describe('the Trakt page', () => {
     });
     stored.set('account:p1', 'marques');
 
-    const blocks = flatten(
-      (await actOnHistory(contextFor(host), { action: { id: 'import' }, fields: {} }, NOW)).blocks,
-    );
+    await actOnHistory(contextFor(host), { action: { id: 'import' }, fields: {} }, NOW);
+    await expect(carryOnHistory(aCarryOnJob(host), NOW)).rejects.toThrow('Trakt answered');
 
-    expect(blocks[0]).toMatchObject({ type: 'notice', tone: 'danger' });
+    const blocks = await blocksOf(host);
+
     expect(blocks).toContainEqual(
       expect.objectContaining({ type: 'progress', label: 'Importing' }),
+    );
+    expect(blocks).toContainEqual(
+      expect.objectContaining({
+        type: 'text',
+        text: 'This carries on in the background, even after you leave this page.',
+      }),
     );
     expect(stored.get('import:p1')).toMatchObject({ finishedAt: null });
   });
 
-  it('saves the choice to send what is finished', async () => {
+  it('saves the choice to send what is finished as soon as it is switched', async () => {
     const { host, stored } = aHost();
+
+    expect(await blocksOf(host)).toContainEqual(
+      expect.objectContaining({ type: 'toggle', field: 'twoWay', action: { id: 'save' } }),
+    );
 
     await actOnHistory(contextFor(host), { action: { id: 'save' }, fields: { twoWay: false } });
 

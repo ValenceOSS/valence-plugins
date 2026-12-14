@@ -114,13 +114,21 @@ describe('syncEveryone', () => {
     stored.set('import:gone', aJob(hoursAgo(2)));
     stored.set('link:gone:example', { entries: [] });
     stored.set('preferences:gone', { twoWay: true });
+    stored.set('account:gone:anilist', 'ada');
+    stored.set('account:gone:mal', 'ada');
+    stored.set('account:named-only:anilist', 'grace');
+    stored.set('account:p1:anilist', 'marques');
     stored.set('episode:p1:e1', { anilistId: '1', malId: null, number: 1, episodes: 12 });
     stored.set('series:example', { anilistId: '1', malId: null, title: 'x' });
     stored.set('link:p1:example', { entries: [] });
 
     await syncEveryone(host, NOW);
 
-    expect([...stored.keys()].sort()).toEqual(['link:p1:example', 'syncStartsFrom']);
+    expect([...stored.keys()].sort()).toEqual([
+      'account:p1:anilist',
+      'link:p1:example',
+      'syncStartsFrom',
+    ]);
   });
 
   it('reads again at once an import made before seasons were matched', async () => {

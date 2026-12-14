@@ -178,17 +178,19 @@ describe('importing a playlist', () => {
     });
   });
 
-  it('lets go of what was kept for a removed profile, when told and when it is found gone', async () => {
+  it('lets go of what was kept for a removed profile, when told and when it is found gone, imported or not', async () => {
     const { host, stored } = aHost({ profiles: [{ id: 'p1', name: 'Marques' }] });
 
     await startMusicImport(host, 'gone', playlist(1), true, NOW);
     await continueMusicImport(host, 'gone', NOW);
     await startMusicImport(host, 'p2', playlist(1), true, NOW);
     await continueMusicImport(host, 'p2', NOW);
+    stored.set('account:p2', 'Ada');
     await forgetProfile(host, 'p2');
 
     expect([...stored.keys()].filter((key) => key.includes('p2'))).toEqual([]);
 
+    stored.set('account:never-imported', 'Ada');
     await continueEveryone(host, NOW);
 
     expect([...stored.keys()]).toEqual([]);

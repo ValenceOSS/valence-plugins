@@ -1,3 +1,7 @@
+import { adminNotice } from '@Shared/adminNotice';
+import { connectedRow } from '@Shared/connectedRow';
+import { IMPORT_REDRAW_SECONDS } from '@Shared/IMPORT_REDRAW_SECONDS';
+import { importUnderWay } from '@Shared/importUnderWay';
 import { shownAs } from '@Shared/shownAs';
 import type { SurfaceContext } from '@ValenceSDK/host/PluginDefinition';
 import type { SurfaceBlock } from '@ValenceSDK/surface/SurfaceBlockSchema';
@@ -11,25 +15,20 @@ import { readPreferences } from './readPreferences';
 const MOST_UNMATCHED_SHOWN = 25;
 
 /**
- * How an import stands: how far it has got with a way to carry on, or how it went, with the films
- * and shows the library does not have.
+ * How an import stands: how far it has got as it carries on by itself, or how it went, with the
+ * films and shows the library does not have.
  *
  * @param job - The import.
  * @returns The blocks that show it.
  */
 const importBlocks = (job: HistoryJob): SurfaceBlock[] => {
   if (job.finishedAt === null) {
-    return [
-      {
-        type: 'progress',
-        label:
-          job.pages === null
-            ? 'Importing'
-            : `Importing: page ${Math.min(job.page, job.pages).toString()} of ${job.pages.toString()}`,
-        value: job.pages === null || job.pages === 0 ? 0 : Math.min(1, (job.page - 1) / job.pages),
-      },
-      { type: 'button', label: 'Carry on importing', action: { id: 'continue' }, icon: 'refresh' },
-    ];
+    return importUnderWay(
+      job.pages === null
+        ? 'Importing'
+        : `Importing: page ${Math.min(job.page, job.pages).toString()} of ${job.pages.toString()}`,
+      job.pages === null || job.pages === 0 ? 0 : (job.page - 1) / job.pages,
+    );
   }
 
   return [
@@ -55,7 +54,8 @@ const importBlocks = (job: HistoryJob): SurfaceBlock[] => {
 
 /**
  * The page somebody connects Trakt from: their account, whether what they finish is sent to
- * Trakt, and how their import went.
+ * Trakt, which saves as soon as it is switched, and how their import is going or went. While an
+ * import is under way the page asks to be drawn again every few seconds, so its bar moves.
  *
  * @param context - The host and who is looking.
  * @param problem - Why the last thing they asked for could not be done, if it could not.
@@ -67,29 +67,23 @@ const renderHistory = async (
 ): Promise<Surface> => {
   const settings = await valence.settings.read();
   const connection = await valence.accounts.connection(viewer.profileId, 'trakt');
-  const account =
-    (await valence.storage.get(accountKeyFor(viewer.profileId))) ??
-    (connection === null
-      ? null
-      : await rememberAccount(valence, viewer.profileId).catch(() => null));
   const preferences = await readPreferences(valence, viewer.profileId);
   const job = await readHistoryJob(valence, 'import', viewer.profileId);
+  const isImporting = job !== null && job.finishedAt === null;
+  const account =
+    (await valence.storage.get(accountKeyFor(viewer.profileId))) ??
+    (connection === null || isImporting
+      ? null
+      : await rememberAccount(valence, viewer.profileId).catch(() => null));
   const isReady = typeof settings['traktClientId'] === 'string' && settings['traktClientId'] !== '';
 
   const accountBlock: SurfaceBlock =
     connection !== null
-      ? {
-          type: 'row',
-          label: 'Trakt',
-          detail:
-            typeof account === 'string' ? shownAs(`Connected as ${account}`, 120) : 'Connected',
-          icon: 'check',
-          action: {
-            id: 'valence.accounts.disconnect',
-            payload: { provider: 'trakt' },
-            confirm: 'Disconnect Trakt? Your history in Valence stays as it is.',
-          },
-        }
+      ? connectedRow('Trakt', typeof account === 'string' ? account : null, {
+          id: 'valence.accounts.disconnect',
+          payload: { provider: 'trakt' },
+          confirm: 'Disconnect Trakt? Your history in Valence stays as it is.',
+        })
       : isReady
         ? {
             type: 'button',
@@ -97,15 +91,10 @@ const renderHistory = async (
             action: { id: 'valence.accounts.connect', payload: { provider: 'trakt' } },
             icon: 'link',
           }
-        : {
-            type: 'notice',
-            tone: 'info',
-            title: 'Trakt',
-            text: "An administrator needs to add Trakt's client id in this plugin's settings before it can be connected.",
-          };
+        : adminNotice("Trakt's client id", 'Trakt');
 
   return {
-    title: 'Trakt',
+    ...(isImporting && connection !== null ? { redrawAfterSeconds: IMPORT_REDRAW_SECONDS } : {}),
     blocks: [
       ...(problem === null
         ? []
@@ -125,8 +114,8 @@ const renderHistory = async (
             field: 'twoWay',
             label: 'Send what I finish to Trakt',
             value: preferences.twoWay,
+            action: { id: 'save' },
           },
-          { type: 'button', label: 'Save', action: { id: 'save' }, tone: 'secondary' },
         ],
       },
       ...(connection === null

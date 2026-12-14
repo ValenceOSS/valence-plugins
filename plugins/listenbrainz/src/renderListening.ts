@@ -1,5 +1,6 @@
 import type { SurfaceContext } from '@ValenceSDK/host/PluginDefinition';
-import { shownAs } from '@Shared/shownAs';
+import { adminNotice } from '@Shared/adminNotice';
+import { connectedRow } from '@Shared/connectedRow';
 import type { SurfaceBlock } from '@ValenceSDK/surface/SurfaceBlockSchema';
 import type { Surface } from '@ValenceSDK/surface/SurfaceSchema';
 import { lastfmAllowUrlFor } from './lastfmAllowUrlFor';
@@ -23,16 +24,10 @@ import { SERVICE_NAMES } from './SERVICE_NAMES';
 const listenBrainzBlocks = (link: ListenBrainzLink | null): SurfaceBlock[] =>
   link !== null
     ? [
-        {
-          type: 'row',
-          label: 'ListenBrainz',
-          detail: shownAs(`Connected as ${link.user}`, 120),
-          icon: 'check',
-          action: {
-            id: 'disconnect-listenbrainz',
-            confirm: 'Disconnect ListenBrainz? Your playlists stay, but stop updating.',
-          },
-        },
+        connectedRow('ListenBrainz', link.user, {
+          id: 'disconnect-listenbrainz',
+          confirm: 'Disconnect ListenBrainz? Your playlists stay, but stop updating.',
+        }),
       ]
     : [
         {
@@ -65,27 +60,15 @@ const lastfmBlocks = (
 ): SurfaceBlock[] => {
   if (link !== null) {
     return [
-      {
-        type: 'row',
-        label: 'Last.fm',
-        detail: shownAs(`Connected as ${link.user}`, 120),
-        icon: 'check',
-        action: {
-          id: 'disconnect-lastfm',
-          confirm: 'Disconnect Last.fm? Your playlists stay, but stop updating.',
-        },
-      },
+      connectedRow('Last.fm', link.user, {
+        id: 'disconnect-lastfm',
+        confirm: 'Disconnect Last.fm? Your playlists stay, but stop updating.',
+      }),
     ];
   }
 
   if (keys === null) {
-    return [
-      {
-        type: 'notice',
-        tone: 'info',
-        text: "An administrator needs to add a Last.fm API key and shared secret in this plugin's settings before it can be connected.",
-      },
-    ];
+    return [adminNotice('a Last.fm API key and shared secret')];
   }
 
   if (signInToken !== null) {
@@ -113,7 +96,7 @@ const lastfmBlocks = (
 /**
  * The page somebody connects ListenBrainz and Last.fm from: their accounts, whether what they play
  * is scrobbled, and which of the services' playlists are kept as Valence playlists, with how each
- * stands.
+ * stands. Each switch saves as soon as it is switched.
  *
  * @param context - The host and who is looking.
  * @param problem - Why the last thing they asked for could not be done, if it could not.
@@ -153,14 +136,13 @@ const renderListening = async (
   );
 
   return {
-    title: 'ListenBrainz and Last.fm',
     blocks: [
       ...(problem === null
         ? []
         : [{ type: 'notice' as const, tone: 'danger' as const, text: problem }]),
       {
         type: 'text',
-        text: 'Connect ListenBrainz or Last.fm to scrobble what you play here, and to keep their playlists for you as Valence playlists.',
+        text: 'Scrobble what you play here, and keep ListenBrainz and Last.fm playlists as Valence playlists.',
         tone: 'muted',
       },
       { type: 'section', title: 'ListenBrainz', children: listenBrainzBlocks(links.listenbrainz) },
@@ -181,6 +163,7 @@ const renderListening = async (
                   field: 'scrobble',
                   label: 'Scrobble songs I play',
                   value: preferences.scrobble,
+                  action: { id: 'save' },
                   help: `Sends each song you play half of, or four minutes of, to ${[
                     ...(links.listenbrainz === null ? [] : [SERVICE_NAMES.listenbrainz]),
                     ...(links.lastfm === null ? [] : [SERVICE_NAMES.lastfm]),
@@ -197,6 +180,7 @@ const renderListening = async (
                   field: source.field,
                   label: source.name,
                   value: preferences.keep.includes(source.id),
+                  action: { id: 'save' },
                   help: source.help,
                 })),
                 ...(statuses.length === 0
@@ -208,12 +192,6 @@ const renderListening = async (
                   tone: 'muted' as const,
                 },
               ],
-            },
-            {
-              type: 'button' as const,
-              label: 'Save',
-              action: { id: 'save' },
-              tone: 'primary' as const,
             },
           ]),
     ],

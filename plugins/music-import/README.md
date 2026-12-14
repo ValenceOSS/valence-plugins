@@ -1,6 +1,6 @@
 # Playlist import
 
-Brings your playlists from Spotify and Apple Music into Valence.
+Brings your playlists from Spotify and Apple Music into Valence. Needs Valence 1.11.0 or later.
 
 - **From Spotify:** connect your account from **Account → Import playlists** and pick a playlist, or
   paste its link. Spotify shares the songs only of playlists you made or collaborate on.
@@ -12,8 +12,8 @@ Brings your playlists from Spotify and Apple Music into Valence.
   exactly to its missing songs are requested through Valence's requests, so they follow your
   server's approval rules. You are told how many.
 
-Long playlists are imported a few songs at a time, and a schedule finishes what is left even if
-you close the page. You are told how it went when it is done. One import runs at a time, and you can
+Long playlists are imported a few songs at a time in the background, even after you close the page,
+and the page shows how far it has got. You are told how it went when it is done. One import runs at a time, and you can
 stop it from the page; removing its Valence playlist stops it too. Up to about 2,000 songs of a
 playlist are read, and you are told if it had more. Podcast episodes are left out.
 
@@ -31,12 +31,12 @@ Without the Apple Music token, Apple Music links cannot be read.
 
 ## What it asks for
 
-| Permission                       | Why                                                                          |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| Network: Spotify and Apple Music | To read playlists                                                            |
-| Accounts: Spotify                | To read your own playlists, only once you connect it                         |
-| Library: read                    | To find each song                                                            |
-| Playlists: write                 | To make the playlist and add the songs                                       |
-| Requests: create                 | To ask for albums you do not have, when you choose to                        |
-| Storage: 10 MB                   | To remember how far an import has got, forgotten once its profile is removed |
-| Notifications                    | To tell you when an import finishes                                          |
+| Permission                       | Why                                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Network: Spotify and Apple Music | To read playlists                                                                                  |
+| Accounts: Spotify                | To read your own playlists, only once you connect it                                               |
+| Library: read                    | To find each song                                                                                  |
+| Playlists: write                 | To make the playlist and add the songs                                                             |
+| Requests: create                 | To ask for albums you do not have, when you choose to                                              |
+| Storage: 10 MB                   | To remember how far an import has got and your Spotify name, forgotten once its profile is removed |
+| Notifications                    | To tell you when an import finishes                                                                |

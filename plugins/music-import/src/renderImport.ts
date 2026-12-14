@@ -1,10 +1,16 @@
 import type { SurfaceContext } from '@ValenceSDK/host/PluginDefinition';
 import type { SurfaceBlock } from '@ValenceSDK/surface/SurfaceBlockSchema';
 import type { Surface } from '@ValenceSDK/surface/SurfaceSchema';
+import { adminNotice } from '@Shared/adminNotice';
+import { connectedRow } from '@Shared/connectedRow';
+import { IMPORT_REDRAW_SECONDS } from '@Shared/IMPORT_REDRAW_SECONDS';
+import { importUnderWay } from '@Shared/importUnderWay';
 import { pendingRequestKeyFor } from '@Shared/pendingRequestKeyFor';
 import { shownAs } from '@Shared/shownAs';
+import { accountKeyFor } from './accountKeyFor';
 import { readMusicImportJob } from './readMusicImportJob';
 import { readSpotifyPlaylists } from './readSpotifyPlaylists';
+import { rememberAccount } from './rememberAccount';
 import { totalOf } from './totalOf';
 
 const MOST_MISSING_SHOWN = 30;
@@ -15,8 +21,9 @@ const LABEL = 120;
 
 /**
  * The page somebody imports playlists from: the Spotify playlists they made or collaborate on where
- * Spotify is connected, a box for a playlist link, and how the last import went. Where Spotify
- * cannot be reached, the page still shows, saying so.
+ * Spotify is connected, and as whom, a box for a playlist link, and how the import under way is
+ * going or how the last one went. While one is under way the page asks to be drawn again every few
+ * seconds, so its bar moves. Where Spotify cannot be reached, the page still shows, saying so.
  *
  * @param context - The host and who is looking.
  * @param problem - Why the last thing they asked for could not be done, if it could not.
@@ -46,26 +53,29 @@ const renderImport = async (
     (await valence.storage.get(pendingRequestKeyFor(viewer.profileId, job.playlistId))) !== null;
   const canConnect =
     typeof settings['spotifyClientId'] === 'string' && settings['spotifyClientId'] !== '';
+  const kept = spotify === null ? null : await valence.storage.get(accountKeyFor(viewer.profileId));
+  const account =
+    spotify === null
+      ? null
+      : (spotify.account ??
+        (typeof kept === 'string'
+          ? kept
+          : isBusy
+            ? null
+            : await rememberAccount(valence, viewer.profileId).catch(() => null)));
 
   const status: SurfaceBlock[] =
     job === null
       ? []
       : isBusy
         ? [
-            {
-              type: 'progress',
-              label: shownAs(
+            ...importUnderWay(
+              shownAs(
                 `Importing ${job.name}: ${job.next.toString()} of ${job.tracks.length.toString()} songs`,
                 LABEL,
               ),
-              value: job.tracks.length === 0 ? 1 : job.next / job.tracks.length,
-            },
-            {
-              type: 'button',
-              label: 'Carry on importing',
-              action: { id: 'continue' },
-              icon: 'refresh',
-            },
+              job.tracks.length === 0 ? 1 : job.next / job.tracks.length,
+            ),
             {
               type: 'button',
               label: 'Stop importing',
@@ -105,7 +115,7 @@ const renderImport = async (
           ];
 
   return {
-    title: 'Import playlists',
+    ...(isBusy ? { redrawAfterSeconds: IMPORT_REDRAW_SECONDS } : {}),
     blocks: [
       ...(problem === null
         ? []
@@ -145,20 +155,11 @@ const renderImport = async (
               children:
                 spotify !== null
                   ? [
-                      {
-                        type: 'row' as const,
-                        label: 'Spotify',
-                        detail:
-                          spotify.account === null
-                            ? 'Connected'
-                            : shownAs(`Connected as ${spotify.account}`, LABEL),
-                        icon: 'check' as const,
-                        action: {
-                          id: 'valence.accounts.disconnect',
-                          payload: { provider: 'spotify' },
-                          confirm: 'Disconnect Spotify?',
-                        },
-                      },
+                      connectedRow('Spotify', account, {
+                        id: 'valence.accounts.disconnect',
+                        payload: { provider: 'spotify' },
+                        confirm: 'Disconnect Spotify?',
+                      }),
                       playlists === null
                         ? {
                             type: 'notice' as const,
@@ -193,13 +194,7 @@ const renderImport = async (
                           icon: 'link' as const,
                         },
                       ]
-                    : [
-                        {
-                          type: 'text' as const,
-                          text: 'An administrator can add Spotify’s client id in this plugin’s settings to let you connect your account.',
-                          tone: 'muted' as const,
-                        },
-                      ],
+                    : [adminNotice("Spotify's client id")],
             },
           ]),
     ],

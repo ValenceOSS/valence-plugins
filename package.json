@@ -16,7 +16,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@valence/plugin-sdk": "git+https://github.com/ValenceOSS/Valence.git#6c8bf607fa3075537f7c99ca63eb10409ea5e24f&path:/packages/plugin-sdk",
+    "@valence/plugin-sdk": "git+https://github.com/ValenceOSS/Valence.git#5b5c4eb9a141a357fad06749dd500becc95d1106&path:/packages/plugin-sdk",
     "zod": "4.6.5"
   },
   "devDependencies": {
