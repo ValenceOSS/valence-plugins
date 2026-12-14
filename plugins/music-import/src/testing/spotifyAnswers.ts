@@ -17,7 +17,7 @@ const spotifyAnswers = (url: string): { status: number; text: string } => {
   });
 
   if (url === 'https://api.spotify.com/v1/me') {
-    return { status: 200, text: JSON.stringify({ id: 'me' }) };
+    return { status: 200, text: JSON.stringify({ id: 'me', display_name: 'Marques' }) };
   }
 
   if (url === 'https://api.spotify.com/v1/me/playlists?limit=50') {

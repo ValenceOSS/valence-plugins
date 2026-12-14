@@ -1,5 +1,6 @@
 import type { ValenceHost } from '@ValenceSDK/host/ValenceHost';
 import { requestPendingAlbums } from '@Shared/requestPendingAlbums';
+import { accountKeyFor } from './accountKeyFor';
 import { continueMusicImport } from './continueMusicImport';
 import { forgetProfile } from './forgetProfile';
 import { jobKeyFor } from './jobKeyFor';
@@ -30,11 +31,13 @@ const continueEveryone = async (
   const profiles = await valence.profiles.list();
   const everyone = new Set(profiles.map((profile) => profile.id));
 
-  for (const key of await valence.storage.keys(jobKeyFor(''))) {
-    const profileId = key.slice(jobKeyFor('').length);
+  for (const prefix of [jobKeyFor(''), accountKeyFor('')]) {
+    for (const key of await valence.storage.keys(prefix)) {
+      const profileId = key.slice(prefix.length);
 
-    if (!everyone.has(profileId)) {
-      await forgetProfile(valence, profileId);
+      if (!everyone.has(profileId)) {
+        await forgetProfile(valence, profileId);
+      }
     }
   }
 

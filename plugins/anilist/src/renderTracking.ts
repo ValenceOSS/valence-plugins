@@ -1,17 +1,25 @@
 import type { SurfaceContext } from '@ValenceSDK/host/PluginDefinition';
 import type { Surface } from '@ValenceSDK/surface/SurfaceSchema';
 import type { SurfaceBlock } from '@ValenceSDK/surface/SurfaceBlockSchema';
+import { adminNotice } from '@Shared/adminNotice';
+import { connectedRow } from '@Shared/connectedRow';
+import { IMPORT_REDRAW_SECONDS } from '@Shared/IMPORT_REDRAW_SECONDS';
+import { importUnderWay } from '@Shared/importUnderWay';
 import { shownAs } from '@Shared/shownAs';
+import { accountKeyFor } from './accountKeyFor';
 import { connectedLists } from './connectedLists';
 import { PROVIDERS } from './PROVIDERS';
 import { readImportJob } from './readImportJob';
 import { readPreferences } from './readPreferences';
+import { rememberAccount } from './rememberAccount';
 
 const MOST_UNMATCHED_SHOWN = 25;
 
 /**
- * The page somebody manages their anime lists from: which lists are connected, whether progress is
- * passed back, and how their import went, with the shows that could not be found.
+ * The page somebody manages their anime lists from: which lists are connected and as whom, whether
+ * progress is passed back, which saves as soon as it is switched, and how their import is going or
+ * went, with the shows that could not be found. While an import is under way the page asks to be
+ * drawn again every few seconds, so its bar moves as the import carries on in the background.
  *
  * @param context - The host and who is looking.
  * @returns The page.
@@ -21,62 +29,51 @@ const renderTracking = async ({ valence, viewer }: SurfaceContext): Promise<Surf
   const connected = await connectedLists(valence, viewer.profileId);
   const preferences = await readPreferences(valence, viewer.profileId);
   const job = await readImportJob(valence, viewer.profileId);
+  const isImporting = job !== null && job.finishedAt === null;
 
-  const lists: SurfaceBlock[] = PROVIDERS.map((provider) => {
-    const connection = connected.find((each) => each.provider === provider.id);
-    const isReady =
-      typeof settings[provider.clientIdSetting] === 'string' &&
-      settings[provider.clientIdSetting] !== '';
+  const lists: SurfaceBlock[] = await Promise.all(
+    PROVIDERS.map(async (provider): Promise<SurfaceBlock> => {
+      const connection = connected.find((each) => each.provider === provider.id);
+      const isReady =
+        typeof settings[provider.clientIdSetting] === 'string' &&
+        settings[provider.clientIdSetting] !== '';
 
-    if (connection !== undefined) {
-      return {
-        type: 'row',
-        label: provider.name,
-        detail:
-          connection.account === null
-            ? 'Connected'
-            : shownAs(`Connected as ${connection.account}`, 120),
-        icon: 'check',
-        action: {
+      if (connection !== undefined) {
+        const kept = await valence.storage.get(accountKeyFor(viewer.profileId, provider.id));
+        const account =
+          connection.account ??
+          (typeof kept === 'string'
+            ? kept
+            : isImporting
+              ? null
+              : await rememberAccount(valence, viewer.profileId, provider.id).catch(() => null));
+
+        return connectedRow(provider.name, account, {
           id: 'valence.accounts.disconnect',
           payload: { provider: provider.id },
           confirm: `Disconnect ${provider.name}?`,
-        },
-      };
-    }
+        });
+      }
 
-    return isReady
-      ? {
-          type: 'button',
-          label: `Connect ${provider.name}`,
-          action: { id: 'valence.accounts.connect', payload: { provider: provider.id } },
-          icon: 'link',
-        }
-      : {
-          type: 'notice',
-          tone: 'info',
-          title: provider.name,
-          text: `An administrator needs to add ${provider.name}'s client id in this plugin's settings before it can be connected.`,
-        };
-  });
+      return isReady
+        ? {
+            type: 'button',
+            label: `Connect ${provider.name}`,
+            action: { id: 'valence.accounts.connect', payload: { provider: provider.id } },
+            icon: 'link',
+          }
+        : adminNotice(`${provider.name}'s client id`, provider.name);
+    }),
+  );
 
   const progress: SurfaceBlock[] =
     job === null
       ? []
       : job.finishedAt === null
-        ? [
-            {
-              type: 'progress',
-              label: `Importing: ${job.next.toString()} of ${job.entries.length.toString()} shows`,
-              value: job.entries.length === 0 ? 1 : job.next / job.entries.length,
-            },
-            {
-              type: 'button',
-              label: 'Carry on importing',
-              action: { id: 'continue' },
-              icon: 'refresh',
-            },
-          ]
+        ? importUnderWay(
+            `Importing: ${job.next.toString()} of ${job.entries.length.toString()} shows`,
+            job.entries.length === 0 ? 1 : job.next / job.entries.length,
+          )
         : [
             {
               type: 'notice',
@@ -98,7 +95,7 @@ const renderTracking = async ({ valence, viewer }: SurfaceContext): Promise<Surf
           ];
 
   return {
-    title: 'Anime tracking',
+    ...(isImporting && connected.length > 0 ? { redrawAfterSeconds: IMPORT_REDRAW_SECONDS } : {}),
     blocks: [
       {
         type: 'text',
@@ -115,8 +112,8 @@ const renderTracking = async ({ valence, viewer }: SurfaceContext): Promise<Surf
             field: 'twoWay',
             label: 'Update my lists when I finish an episode',
             value: preferences.twoWay,
+            action: { id: 'save' },
           },
-          { type: 'button', label: 'Save', action: { id: 'save' }, tone: 'secondary' },
         ],
       },
       ...(connected.length === 0

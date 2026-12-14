@@ -2,7 +2,7 @@
 
 Scrobbles what you play in Valence, and keeps the services' playlists for you as Valence playlists.
 Everyone on the server connects their own accounts, from **Account → ListenBrainz and Last.fm**, and
-everything it does is for them alone.
+everything it does is for them alone. Needs Valence 1.11.0 or later.
 
 - **Scrobbling:** each song you play for half its length, or four minutes, whichever comes first, is
   sent to ListenBrainz, Last.fm or both, as the services ask, and each song you start shows as

@@ -1,0 +1,3 @@
+const IMPORT_REDRAW_SECONDS = 5;
+
+export { IMPORT_REDRAW_SECONDS };

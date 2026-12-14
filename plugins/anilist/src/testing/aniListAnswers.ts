@@ -36,7 +36,10 @@ const aniListAnswers =
     }
 
     if (body.includes('Viewer')) {
-      return { status: 200, text: JSON.stringify({ data: { Viewer: { id: 7 } } }) };
+      return {
+        status: 200,
+        text: JSON.stringify({ data: { Viewer: { id: 7, name: 'marques' } } }),
+      };
     }
 
     if (body.includes('SaveMediaListEntry')) {
